@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocuSmart - 智能文档理解系统</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">📄</span>
+      <span class="logo-text">DocuSmart</span>
+      <span class="logo-sub">智能文档理解与多源数据融合系统</span>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="upload">📤 文档上传</button>
+    <button class="tab-btn" data-tab="data">🗃️ 数据查看</button>
+    <button class="tab-btn" data-tab="fill">📝 表格填写</button>
+    <button class="tab-btn" data-tab="query">🔍 智能查询</button>
+  </nav>
+
+  <!-- Tab 1: Upload -->
+  <div class="tab-content active" id="tab-upload">
+    <div class="card">
+      <h2 class="card-title">上传文档进行信息提取</h2>
+      <p class="card-desc">支持 .docx .xlsx .md .txt 格式，系统将自动提取关键信息并存储到数据库</p>
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">☁️</div>
+        <div class="drop-text">拖拽文件到此处，或 <span class="drop-link">点击选择文件</span></div>
+        <div class="drop-hint">支持 docx / xlsx / md / txt，最大 50MB</div>
+        <input type="file" id="fileInput" multiple accept=".docx,.xlsx,.md,.txt" style="display:none">
+      </div>
+      <div id="fileList" class="file-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnExtract" disabled>🚀 开始提取</button>
+        <button class="btn btn-secondary" id="btnClearFiles">清空</button>
+      </div>
+      <div id="uploadProgress" class="progress-wrap" style="display:none">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <span id="progressText">正在处理...</span>
+      </div>
+    </div>
+
+    <div id="extractResults" class="results-section" style="display:none">
+      <h3 class="section-title">提取结果</h3>
+      <div id="resultCards" class="result-cards"></div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Data View -->
+  <div class="tab-content" id="tab-data">
+    <div class="card">
+      <div class="card-header-row">
+        <h2 class="card-title">已存储文档数据</h2>
+        <button class="btn btn-secondary btn-sm" id="btnRefreshDocs">🔄 刷新</button>
+      </div>
+      <div id="docsTable" class="docs-table-wrap">
+        <p class="empty-hint">暂无数据，请先上传文档</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Fill Template -->
+  <div class="tab-content" id="tab-fill">
+    <div class="card">
+      <h2 class="card-title">模板自动填写</h2>
+      <p class="card-desc">上传 Word 或 Excel 模板（支持 {{字段名}} 占位符），系统将从数据库中匹配数据自动填写</p>
+      <div class="drop-zone" id="templateDropZone">
+        <div class="drop-icon">📋</div>
+        <div class="drop-text">拖拽模板文件到此处，或 <span class="drop-link">点击选择</span></div>
+        <div class="drop-hint">支持 .docx .xlsx 模板文件</div>
+        <input type="file" id="templateInput" accept=".docx,.xlsx" style="display:none">
+      </div>
+      <div id="templateFileInfo" class="file-info-row"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnFill" disabled>✨ 自动填写</button>
+      </div>
+      <div id="fillProgress" class="progress-wrap" style="display:none">
+        <div class="progress-bar"><div class="progress-fill" id="fillProgressFill"></div></div>
+        <span>正在填写模板...</span>
+      </div>
+      <div id="fillResult" class="fill-result" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Tab 4: Query -->
+  <div class="tab-content" id="tab-query">
+    <div class="card chat-card">
+      <h2 class="card-title">智能文档查询</h2>
+      <p class="card-desc">用自然语言向系统提问，AI 将根据已提取的文档数据进行回答</p>
+      <div class="chat-window" id="chatWindow">
+        <div class="chat-msg assistant">
+          <div class="chat-avatar">🤖</div>
+          <div class="chat-bubble">你好！我是 DocuSmart 智能助手。你可以问我关于已上传文档的任何问题，例如："文档中提到了哪些人名？" 或 "合同金额是多少？"</div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="queryInput" class="chat-input" placeholder="输入问题，按 Enter 发送...">
+        <button class="btn btn-primary" id="btnQuery">发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
