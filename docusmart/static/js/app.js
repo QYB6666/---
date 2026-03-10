@@ -9,12 +9,19 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
+// Utility: format ISO datetime string
+function formatDatetime(iso) {
+  if (!iso) return '-';
+  return iso.replace('T', ' ').slice(0, 19);
+}
+
 // ===================== Tab 1: Upload =====================
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
 const fileList = document.getElementById('fileList');
 const btnExtract = document.getElementById('btnExtract');
-let selectedFiles = [];
+let selectedFiles = [];   // each entry: { id: number, file: File }
+let fileIdCounter = 0;
 
 dropZone.addEventListener('click', () => fileInput.click());
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
@@ -30,19 +37,22 @@ function addFiles(files) {
   const allowed = ['docx', 'xlsx', 'md', 'txt'];
   files.forEach(f => {
     const ext = f.name.split('.').pop().toLowerCase();
-    if (allowed.includes(ext) && !selectedFiles.find(x => x.name === f.name)) {
-      selectedFiles.push(f);
+    if (allowed.includes(ext) && !selectedFiles.find(x => x.file.name === f.name)) {
+      selectedFiles.push({ id: ++fileIdCounter, file: f });
     }
   });
   renderFileList();
 }
 
 function renderFileList() {
-  fileList.innerHTML = selectedFiles.map((f, i) =>
-    `<span class="file-tag">📄 ${f.name} <span class="remove-file" data-i="${i}">✕</span></span>`
+  fileList.innerHTML = selectedFiles.map(entry =>
+    `<span class="file-tag">📄 ${entry.file.name} <span class="remove-file" data-id="${entry.id}">✕</span></span>`
   ).join('');
   fileList.querySelectorAll('.remove-file').forEach(el => {
-    el.addEventListener('click', () => { selectedFiles.splice(+el.dataset.i, 1); renderFileList(); });
+    el.addEventListener('click', () => {
+      selectedFiles = selectedFiles.filter(x => x.id !== +el.dataset.id);
+      renderFileList();
+    });
   });
   btnExtract.disabled = selectedFiles.length === 0;
 }
@@ -62,7 +72,7 @@ btnExtract.addEventListener('click', async () => {
   btnExtract.disabled = true;
 
   const fd = new FormData();
-  selectedFiles.forEach(f => fd.append('files', f));
+  selectedFiles.forEach(entry => fd.append('files', entry.file));
 
   try {
     fill.style.width = '60%';
@@ -124,7 +134,7 @@ async function loadDocuments() {
         <td>${d.id}</td>
         <td>${d.filename}</td>
         <td><span class="badge badge-${d.file_type}">${d.file_type}</span></td>
-        <td>${d.upload_time ? d.upload_time.replace('T', ' ').slice(0, 19) : '-'}</td>
+        <td>${formatDatetime(d.upload_time)}</td>
         <td>
           <button class="expand-btn" data-doc="${d.id}">查看数据</button>
           <button class="btn btn-danger btn-sm" data-del="${d.id}">删除</button>
@@ -159,7 +169,7 @@ async function toggleExpand(docId) {
     if (!rows.length) { content.innerHTML = '<i>无提取数据</i>'; return; }
     let t = '<table class="extracted-mini-table"><tr><th>字段名</th><th>字段值</th><th>提取时间</th></tr>';
     rows.forEach(r => {
-      t += `<tr><td>${r.field_name}</td><td>${r.field_value}</td><td>${(r.extraction_time || '').replace('T', ' ').slice(0, 19)}</td></tr>`;
+      t += `<tr><td>${r.field_name}</td><td>${r.field_value}</td><td>${formatDatetime(r.extraction_time)}</td></tr>`;
     });
     t += '</table>';
     content.innerHTML = t;

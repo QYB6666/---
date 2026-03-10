@@ -75,10 +75,6 @@ class TemplateFiller:
             for run in para.runs:
                 for k, v in fill_map.items():
                     run.text = run.text.replace(f"{{{{{k}}}}}", str(v))
-            # also handle case where placeholder spans the full paragraph text
-            full = para.text
-            for k, v in fill_map.items():
-                full = full.replace(f"{{{{{k}}}}}", str(v))
 
         for para in doc.paragraphs:
             replace_in_para(para)

@@ -1,5 +1,6 @@
 import json
 import os
+import config
 from modules.document_parser import parse_document
 
 EXTRACT_PROMPT = (
