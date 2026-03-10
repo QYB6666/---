@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文档智能处理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <h1>📄 文档智能处理系统</h1>
+  <span class="subtitle">文档理解 · 信息提取 · 智能填写</span>
+</header>
+
+<!-- Nav Tabs -->
+<nav class="nav-tabs">
+  <div class="nav-tab active" data-tab="tab-docs">📁 文档库</div>
+  <div class="nav-tab" data-tab="tab-extract">🔍 信息提取</div>
+  <div class="nav-tab" data-tab="tab-fill">📝 表格填写</div>
+  <div class="nav-tab" data-tab="tab-qa">💬 智能问答</div>
+</nav>
+
+<main class="main">
+
+  <!-- ===== TAB 1: 文档库 ===== -->
+  <section id="tab-docs" class="tab-panel active">
+    <div class="card">
+      <div class="card-title"><span class="icon">⬆</span> 上传文档</div>
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-icon">📂</div>
+        <p>拖拽文件到此处，或 <span>点击选择文件</span></p>
+        <p style="margin-top:6px;font-size:.8rem;color:#8d9aaa;">支持格式：.docx &nbsp;.xlsx &nbsp;.md &nbsp;.txt &nbsp;（最大 50 MB）</p>
+        <input type="file" id="file-input" multiple accept=".docx,.xlsx,.md,.txt" style="display:none" />
+      </div>
+      <div id="upload-status" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> 文档列表</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>文件名</th>
+            <th>类型</th>
+            <th>大小</th>
+            <th>上传时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="doc-table-body">
+          <tr class="no-data"><td colspan="6">暂无文档，请上传</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== TAB 2: 信息提取 ===== -->
+  <section id="tab-extract" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><span class="icon">🔍</span> 选择文档</div>
+      <div class="check-list" id="extract-doc-list">
+        <div style="padding:10px;color:#8d9aaa;font-size:.88rem;">请先在「文档库」中上传文档</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">⚙</span> 提取设置</div>
+      <div class="form-group">
+        <label class="form-label" for="extract-fields">
+          指定提取字段（可选，逗号分隔，如：合同编号,甲方名称,金额）
+        </label>
+        <input type="text" id="extract-fields" class="form-control" placeholder="留空则自动提取全部关键信息" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="extract-prompt">自定义提示词（可选）</label>
+        <textarea id="extract-prompt" class="form-control" placeholder="例如：请重点提取合同中的价格、付款方式和违约条款"></textarea>
+      </div>
+      <button id="btn-extract" class="btn btn-primary">🚀 开始提取</button>
+      <div id="extract-status" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card" id="extract-result-card">
+      <div class="card-title"><span class="icon">📊</span> 提取结果</div>
+      <div id="extract-result">
+        <div style="color:#8d9aaa;font-size:.88rem;">提取完成后结果将显示在此处</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TAB 3: 表格填写 ===== -->
+  <section id="tab-fill" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><span class="icon">📤</span> 上传模板文件</div>
+      <div class="upload-zone" id="fill-template-zone" style="padding:22px">
+        <p>点击选择模板文件 &nbsp;<span>（.docx 或 .xlsx）</span></p>
+        <p style="margin-top:6px;font-size:.8rem;color:#8d9aaa;">模板中使用 <code>{{字段名}}</code> 作为占位符，例如 <code>{{合同编号}}</code></p>
+        <input type="file" id="fill-template-input" accept=".docx,.xlsx" style="display:none" />
+      </div>
+      <p style="margin-top:8px;font-size:.88rem;color:#1a73e8" id="fill-template-name">未选择文件</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📂</span> 选择数据来源文档</div>
+      <p style="font-size:.85rem;color:#5f6b7c;margin-bottom:10px">
+        系统将从所选文档的已提取信息中自动匹配并填写模板字段。<br/>
+        <strong>提示：</strong>请先在「信息提取」页对文档执行信息提取。
+      </p>
+      <div class="check-list" id="fill-doc-list">
+        <div style="padding:10px;color:#8d9aaa;font-size:.88rem;">请先在「文档库」中上传文档</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">⚙</span> 填写设置</div>
+      <div class="form-group">
+        <label class="form-label" for="fill-instructions">额外指示（可选）</label>
+        <textarea id="fill-instructions" class="form-control" placeholder="例如：日期格式使用 YYYY年MM月DD日，金额保留两位小数"></textarea>
+      </div>
+      <button id="btn-fill" class="btn btn-primary">📝 开始填写</button>
+      <div id="fill-status" style="margin-top:12px"></div>
+      <div id="fill-result" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> 填写任务历史</div>
+      <div id="fill-tasks">
+        <div style="color:#8d9aaa;font-size:.88rem;">暂无填写任务</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TAB 4: 智能问答 ===== -->
+  <section id="tab-qa" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><span class="icon">💬</span> 智能文档问答 &amp; 自然语言指令</div>
+      <p style="font-size:.85rem;color:#5f6b7c;margin-bottom:16px">
+        对选定文档发出自然语言指令，支持总结、提取、格式化、翻译等操作。
+      </p>
+
+      <div class="form-group">
+        <label class="form-label" for="qa-doc-select">选择文档（留空则使用全部文档）</label>
+        <select id="qa-doc-select" class="form-control">
+          <option value="">— 选择文档 —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="qa-instruction">输入指令或问题</label>
+        <textarea id="qa-instruction" class="form-control" rows="4"
+          placeholder="示例：&#10;• 总结这份合同的关键条款&#10;• 提取所有人名和日期&#10;• 将表格数据格式化为 Markdown&#10;• 这份协议的主要风险点是什么？"></textarea>
+      </div>
+
+      <button id="btn-qa" class="btn btn-primary">💡 提交指令</button>
+      <div id="qa-status" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📄</span> 处理结果</div>
+      <div id="qa-result">
+        <div style="color:#8d9aaa;font-size:.88rem;">提交指令后结果将显示在此处</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
