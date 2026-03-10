@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>文档理解与多源数据融合系统 | Document Intelligence System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .tab-btn.active { @apply bg-blue-600 text-white; }
+  .drop-zone.drag-over { border-color: #3b82f6; background: #eff6ff; }
+  pre { white-space: pre-wrap; word-break: break-word; }
+  .spinner { border: 3px solid #e5e7eb; border-top: 3px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<header class="bg-white shadow-sm border-b border-gray-200">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex items-center gap-3">
+    <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+      <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+    </div>
+    <div>
+      <h1 class="text-xl font-bold text-gray-900">文档理解与多源数据融合系统</h1>
+      <p class="text-sm text-gray-500">Document Understanding & Multi-Source Data Fusion</p>
+    </div>
+    <div class="ml-auto">
+      <div id="stats-bar" class="text-sm text-gray-500 flex gap-4">
+        <span>文档总数: <b id="stat-total">-</b></span>
+        <span>已完成: <b id="stat-done">-</b></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-6xl mx-auto px-4 py-6">
+  <!-- Tab Navigation -->
+  <nav class="flex gap-1 mb-6 bg-white rounded-lg p-1 shadow-sm border border-gray-200">
+    <button class="tab-btn active flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors" onclick="showTab('upload')">
+      📤 文档上传与提取 <span class="hidden sm:inline text-gray-400 font-normal">/ Upload & Extract</span>
+    </button>
+    <button class="tab-btn flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100" onclick="showTab('manage')">
+      📁 文档管理 <span class="hidden sm:inline text-gray-400 font-normal">/ Management</span>
+    </button>
+    <button class="tab-btn flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100" onclick="showTab('fill')">
+      📝 表格填写 <span class="hidden sm:inline text-gray-400 font-normal">/ Template Fill</span>
+    </button>
+    <button class="tab-btn flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100" onclick="showTab('interact')">
+      💬 智能交互 <span class="hidden sm:inline text-gray-400 font-normal">/ Smart Chat</span>
+    </button>
+  </nav>
+
+  <!-- Tab: Upload & Extract -->
+  <div id="tab-upload" class="tab-content">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">上传文档 / Upload Documents</h2>
+        <div id="drop-zone" class="drop-zone border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all"
+             onclick="document.getElementById('file-input').click()"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <div class="text-4xl mb-3">📂</div>
+          <p class="text-gray-600 font-medium">拖放文件到此处，或点击选择</p>
+          <p class="text-gray-400 text-sm mt-1">Drag & drop files here, or click to browse</p>
+          <p class="text-blue-500 text-xs mt-2">支持 .docx · .xlsx · .md · .txt（可多选）</p>
+          <input id="file-input" type="file" multiple accept=".docx,.xlsx,.md,.txt" class="hidden" onchange="onFilesSelected(event)"/>
+        </div>
+        <div id="file-list" class="mt-3 space-y-2 hidden"></div>
+
+        <div class="mt-4">
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            指定提取字段（可选）/ Specify fields (optional)
+          </label>
+          <input id="fields-input" type="text" placeholder="例如: 姓名, 日期, 金额, 合同编号..."
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"/>
+          <p class="text-xs text-gray-400 mt-1">多个字段用逗号分隔 / Comma-separated field names</p>
+        </div>
+
+        <button id="upload-btn" onclick="uploadDocuments()"
+                class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          开始提取 / Start Extraction
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">提取结果 / Extraction Results</h2>
+        <div id="upload-result" class="min-h-48">
+          <div class="flex items-center justify-center h-48 text-gray-400">
+            <div class="text-center">
+              <div class="text-3xl mb-2">📊</div>
+              <p class="text-sm">上传文档后，提取结果将显示在此处</p>
+              <p class="text-xs mt-1">Results will appear here after extraction</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Document Management -->
+  <div id="tab-manage" class="tab-content hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-800">文档管理 / Document Management</h2>
+        <button onclick="loadDocuments()" class="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1">
+          🔄 刷新 / Refresh
+        </button>
+      </div>
+      <div id="doc-table-container">
+        <div class="flex items-center justify-center h-32 text-gray-400">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Document Detail Modal -->
+    <div id="doc-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-screen overflow-y-auto p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="modal-title" class="text-lg font-semibold text-gray-800">文档详情</h3>
+          <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+        <div id="modal-content" class="text-sm"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Template Fill -->
+  <div id="tab-fill" class="tab-content hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-2">表格填写 / Template Fill</h2>
+        <p class="text-sm text-gray-500 mb-4">上传模板文件（含 <code class="bg-gray-100 px-1 rounded">&#123;&#123;字段名&#125;&#125;</code> 占位符），系统将自动从数据库填充数据。</p>
+
+        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-green-400 hover:bg-green-50 transition-all"
+             onclick="document.getElementById('template-input').click()">
+          <div class="text-3xl mb-2">📋</div>
+          <p class="text-gray-600 text-sm font-medium">点击选择模板文件</p>
+          <p class="text-gray-400 text-xs mt-1">支持 .docx 和 .xlsx 模板</p>
+          <input id="template-input" type="file" accept=".docx,.xlsx" class="hidden" onchange="onTemplateSelected(event)"/>
+        </div>
+        <div id="template-file-name" class="mt-2 text-sm text-gray-600 text-center hidden"></div>
+
+        <div class="mt-4 p-3 bg-blue-50 rounded-lg text-xs text-blue-700">
+          <b>提示：</b>模板中的占位符格式为 <code>&#123;&#123;字段名&#125;&#125;</code>，例如 <code>&#123;&#123;姓名&#125;&#125;</code>、<code>&#123;&#123;日期&#125;&#125;</code>。系统将自动从已提取的文档数据中匹配并填充。
+        </div>
+
+        <button id="fill-btn" onclick="fillTemplate()"
+                class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+          </svg>
+          自动填写并下载 / Auto-fill & Download
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">填写状态 / Fill Status</h2>
+        <div id="fill-result" class="min-h-48">
+          <div class="flex items-center justify-center h-48 text-gray-400">
+            <div class="text-center">
+              <div class="text-3xl mb-2">📎</div>
+              <p class="text-sm">上传模板后点击填写按钮</p>
+              <p class="text-xs mt-1">Upload template and click fill button</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Smart Interaction -->
+  <div id="tab-interact" class="tab-content hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">智能交互 / Smart Interaction</h2>
+        <div class="mb-4">
+          <label class="block text-sm font-medium text-gray-700 mb-1">选择文档（可选）/ Select Document</label>
+          <select id="interact-doc-select" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="">全部文档 / All Documents</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label class="block text-sm font-medium text-gray-700 mb-2">输入指令 / Enter Command</label>
+          <textarea id="interact-input" rows="5"
+                    placeholder="例如：&#10;从文档中提取所有日期&#10;总结所有文档的主要内容&#10;找出所有包含金额的信息&#10;这份合同的甲方是谁？"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button onclick="setExample('总结所有文档的主要内容')" class="text-xs bg-gray-100 hover:bg-gray-200 rounded px-2 py-1.5 text-gray-600 transition-colors">📋 总结内容</button>
+          <button onclick="setExample('提取所有人名和组织机构')" class="text-xs bg-gray-100 hover:bg-gray-200 rounded px-2 py-1.5 text-gray-600 transition-colors">👤 提取实体</button>
+          <button onclick="setExample('找出文档中所有日期和时间')" class="text-xs bg-gray-100 hover:bg-gray-200 rounded px-2 py-1.5 text-gray-600 transition-colors">📅 查找日期</button>
+          <button onclick="setExample('找出所有包含金额的信息')" class="text-xs bg-gray-100 hover:bg-gray-200 rounded px-2 py-1.5 text-gray-600 transition-colors">💰 查找金额</button>
+        </div>
+        <button id="interact-btn" onclick="sendInteractCommand()"
+                class="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+          发送指令 / Send
+        </button>
+      </div>
+
+      <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-gray-800">响应结果 / Response</h2>
+          <button onclick="clearInteractResult()" class="text-xs text-gray-400 hover:text-gray-600">清空 / Clear</button>
+        </div>
+        <div id="interact-result" class="min-h-64">
+          <div class="flex items-center justify-center h-64 text-gray-400">
+            <div class="text-center">
+              <div class="text-3xl mb-2">💬</div>
+              <p class="text-sm">在左侧输入指令后，结果将显示在此处</p>
+              <p class="text-xs mt-1">Enter a command on the left to see results</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedFiles = [];
+let templateFile = null;
+let interactHistory = [];
+
+// ---- Tab Management ----
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('active', 'bg-blue-600', 'text-white');
+    btn.classList.add('text-gray-600', 'hover:bg-gray-100');
+  });
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  const btns = document.querySelectorAll('.tab-btn');
+  const tabNames = ['upload', 'manage', 'fill', 'interact'];
+  const idx = tabNames.indexOf(name);
+  if (idx >= 0) {
+    btns[idx].classList.add('active', 'bg-blue-600', 'text-white');
+    btns[idx].classList.remove('text-gray-600', 'hover:bg-gray-100');
+  }
+  if (name === 'manage') loadDocuments();
+  if (name === 'interact') loadDocumentsForSelect();
+}
+
+// ---- Drag & Drop ----
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('drop-zone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const files = Array.from(e.dataTransfer.files).filter(f => /\.(docx|xlsx|md|txt)$/i.test(f.name));
+  addFiles(files);
+}
+function onFilesSelected(e) {
+  addFiles(Array.from(e.target.files));
+}
+function addFiles(files) {
+  selectedFiles = [...selectedFiles, ...files];
+  renderFileList();
+}
+function renderFileList() {
+  const container = document.getElementById('file-list');
+  if (!selectedFiles.length) { container.classList.add('hidden'); return; }
+  container.classList.remove('hidden');
+  container.innerHTML = selectedFiles.map((f, i) => `
+    <div class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
+      <div class="flex items-center gap-2 text-sm">
+        <span class="text-lg">${fileIcon(f.name)}</span>
+        <span class="text-gray-700 font-medium truncate max-w-48">${f.name}</span>
+        <span class="text-gray-400 text-xs">${formatSize(f.size)}</span>
+      </div>
+      <button onclick="removeFile(${i})" class="text-red-400 hover:text-red-600 text-lg leading-none">&times;</button>
+    </div>`).join('');
+}
+function removeFile(i) {
+  selectedFiles.splice(i, 1);
+  renderFileList();
+}
+function fileIcon(name) {
+  if (name.endsWith('.docx')) return '📄';
+  if (name.endsWith('.xlsx')) return '📊';
+  if (name.endsWith('.md')) return '📝';
+  return '📃';
+}
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + 'B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + 'KB';
+  return (bytes/1024/1024).toFixed(1) + 'MB';
+}
+
+// ---- Upload & Extract ----
+async function uploadDocuments() {
+  if (!selectedFiles.length) { alert('请先选择文件 / Please select files'); return; }
+  const btn = document.getElementById('upload-btn');
+  const resultDiv = document.getElementById('upload-result');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div><span>提取中... / Extracting...</span>';
+  resultDiv.innerHTML = '<div class="flex items-center justify-center h-48"><div class="spinner"></div></div>';
+
+  const form = new FormData();
+  selectedFiles.forEach(f => form.append('files', f));
+  const fields = document.getElementById('fields-input').value.trim();
+  if (fields) form.append('fields', fields);
+
+  try {
+    const res = await fetch('/api/documents/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '上传失败');
+    renderUploadResults(data.results);
+    selectedFiles = [];
+    renderFileList();
+    loadStats();
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">❌ ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>开始提取 / Start Extraction';
+  }
+}
+
+function renderUploadResults(results) {
+  const div = document.getElementById('upload-result');
+  div.innerHTML = results.map(r => {
+    const isOk = r.status === 'completed';
+    const color = isOk ? 'green' : 'red';
+    return `<div class="mb-4 border border-${color}-200 bg-${color}-50 rounded-lg p-4">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-lg">${isOk ? '✅' : '❌'}</span>
+        <span class="font-medium text-gray-800">${r.filename}</span>
+        <span class="text-xs px-2 py-0.5 rounded-full ${isOk ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${r.status}</span>
+      </div>
+      ${r.message ? `<p class="text-sm text-red-600">${r.message}</p>` : ''}
+      ${r.extracted_data ? `<details class="mt-2"><summary class="text-sm text-blue-600 cursor-pointer hover:text-blue-800">查看提取数据 / View extracted data</summary>
+        <pre class="mt-2 text-xs bg-white rounded p-2 border overflow-auto max-h-64">${JSON.stringify(r.extracted_data, null, 2)}</pre>
+      </details>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ---- Document Management ----
+async function loadDocuments() {
+  const container = document.getElementById('doc-table-container');
+  container.innerHTML = '<div class="flex items-center justify-center h-32"><div class="spinner"></div></div>';
+  try {
+    const res = await fetch('/api/documents');
+    const data = await res.json();
+    if (!data.documents.length) {
+      container.innerHTML = '<div class="text-center text-gray-400 py-16"><div class="text-4xl mb-3">📭</div><p>暂无文档 / No documents yet</p></div>';
+      return;
+    }
+    container.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="bg-gray-50 border-b border-gray-200">
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">ID</th>
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">文件名 / Filename</th>
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">类型 / Type</th>
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">状态 / Status</th>
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">上传时间 / Upload Time</th>
+            <th class="text-left px-4 py-3 text-gray-600 font-medium">操作 / Actions</th>
+          </tr></thead>
+          <tbody>${data.documents.map(doc => `
+            <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+              <td class="px-4 py-3 text-gray-500">#${doc.id}</td>
+              <td class="px-4 py-3 font-medium text-gray-800">${fileIcon(doc.filename)} ${doc.filename}</td>
+              <td class="px-4 py-3"><span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">${doc.file_type}</span></td>
+              <td class="px-4 py-3">${statusBadge(doc.status)}</td>
+              <td class="px-4 py-3 text-gray-500">${doc.upload_time ? new Date(doc.upload_time).toLocaleString('zh-CN') : '-'}</td>
+              <td class="px-4 py-3 flex gap-2">
+                <button onclick="viewDocument(${doc.id})" class="text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded transition-colors">查看</button>
+                <button onclick="deleteDocument(${doc.id}, '${doc.filename}')" class="text-xs bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded transition-colors">删除</button>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch(e) {
+    container.innerHTML = `<div class="text-red-500 p-4 text-sm">加载失败: ${e.message}</div>`;
+  }
+}
+
+function statusBadge(status) {
+  const map = {
+    completed: 'bg-green-100 text-green-700',
+    processing: 'bg-yellow-100 text-yellow-700',
+    error: 'bg-red-100 text-red-700',
+    pending: 'bg-gray-100 text-gray-600',
+  };
+  const cls = map[status] || 'bg-gray-100 text-gray-600';
+  return `<span class="text-xs ${cls} px-2 py-0.5 rounded-full">${status}</span>`;
+}
+
+async function viewDocument(id) {
+  try {
+    const res = await fetch(`/api/documents/${id}`);
+    const doc = await res.json();
+    document.getElementById('modal-title').textContent = `📄 ${doc.filename}`;
+    document.getElementById('modal-content').innerHTML = `
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="bg-gray-50 rounded p-2"><b class="text-gray-600">类型:</b> ${doc.file_type}</div>
+          <div class="bg-gray-50 rounded p-2"><b class="text-gray-600">状态:</b> ${statusBadge(doc.status)}</div>
+          <div class="bg-gray-50 rounded p-2 col-span-2"><b class="text-gray-600">上传时间:</b> ${doc.upload_time ? new Date(doc.upload_time).toLocaleString('zh-CN') : '-'}</div>
+        </div>
+        ${doc.content_preview ? `<div><b class="text-gray-700 text-sm">内容预览 / Preview:</b>
+          <pre class="mt-1 text-xs bg-gray-50 rounded p-3 border max-h-32 overflow-auto">${escHtml(doc.content_preview)}</pre></div>` : ''}
+        ${doc.extracted_data ? `<div><b class="text-gray-700 text-sm">提取数据 / Extracted Data:</b>
+          <pre class="mt-1 text-xs bg-blue-50 rounded p-3 border border-blue-100 max-h-64 overflow-auto">${JSON.stringify(doc.extracted_data, null, 2)}</pre></div>` : ''}
+      </div>`;
+    document.getElementById('doc-modal').classList.remove('hidden');
+  } catch(e) {
+    alert('加载文档失败: ' + e.message);
+  }
+}
+
+async function deleteDocument(id, filename) {
+  if (!confirm(`确认删除文档 "${filename}"？/ Confirm delete?`)) return;
+  try {
+    const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail);
+    loadDocuments();
+    loadStats();
+  } catch(e) {
+    alert('删除失败: ' + e.message);
+  }
+}
+
+function closeModal() {
+  document.getElementById('doc-modal').classList.add('hidden');
+}
+
+// ---- Template Fill ----
+function onTemplateSelected(e) {
+  templateFile = e.target.files[0];
+  const nameEl = document.getElementById('template-file-name');
+  nameEl.textContent = `已选择: ${templateFile.name}`;
+  nameEl.classList.remove('hidden');
+}
+
+async function fillTemplate() {
+  if (!templateFile) { alert('请先选择模板文件 / Please select a template file'); return; }
+  const btn = document.getElementById('fill-btn');
+  const resultDiv = document.getElementById('fill-result');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div><span>处理中... / Processing...</span>';
+  resultDiv.innerHTML = '<div class="flex items-center justify-center h-48"><div class="spinner"></div><span class="ml-2 text-gray-500 text-sm">正在从数据库提取数据并填充...</span></div>';
+
+  const form = new FormData();
+  form.append('template', templateFile);
+
+  try {
+    const res = await fetch('/api/fill-template', { method: 'POST', body: form });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || '填写失败');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const fname = `filled_${templateFile.name}`;
+    const a = document.createElement('a');
+    a.href = url; a.download = fname; a.click();
+    URL.revokeObjectURL(url);
+    resultDiv.innerHTML = `<div class="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
+      <div class="text-4xl mb-3">✅</div>
+      <p class="text-green-800 font-medium">模板填写完成！</p>
+      <p class="text-green-600 text-sm mt-1">文件 "${fname}" 已开始下载</p>
+    </div>`;
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">❌ ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>自动填写并下载 / Auto-fill & Download';
+  }
+}
+
+// ---- Smart Interaction ----
+async function loadDocumentsForSelect() {
+  try {
+    const res = await fetch('/api/documents');
+    const data = await res.json();
+    const sel = document.getElementById('interact-doc-select');
+    sel.innerHTML = '<option value="">全部文档 / All Documents</option>' +
+      data.documents.map(d => `<option value="${d.id}">${d.filename}</option>`).join('');
+  } catch(e) {}
+}
+
+function setExample(text) {
+  document.getElementById('interact-input').value = text;
+}
+
+function clearInteractResult() {
+  document.getElementById('interact-result').innerHTML = `
+    <div class="flex items-center justify-center h-64 text-gray-400">
+      <div class="text-center"><div class="text-3xl mb-2">💬</div>
+      <p class="text-sm">在左侧输入指令后，结果将显示在此处</p></div>
+    </div>`;
+}
+
+async function sendInteractCommand() {
+  const command = document.getElementById('interact-input').value.trim();
+  if (!command) { alert('请输入指令 / Please enter a command'); return; }
+  const docId = document.getElementById('interact-doc-select').value;
+  const btn = document.getElementById('interact-btn');
+  const resultDiv = document.getElementById('interact-result');
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div><span>处理中...</span>';
+  resultDiv.innerHTML = '<div class="flex items-center justify-center h-64"><div class="spinner"></div><span class="ml-2 text-gray-500 text-sm">AI 正在分析...</span></div>';
+
+  const form = new FormData();
+  form.append('command', command);
+  if (docId) form.append('document_id', docId);
+
+  try {
+    const res = await fetch('/api/interact', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '请求失败');
+    renderInteractResult(command, data);
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">❌ ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>发送指令 / Send';
+  }
+}
+
+function renderInteractResult(command, data) {
+  const resultDiv = document.getElementById('interact-result');
+  const resultStr = typeof data.result === 'object' ? JSON.stringify(data.result, null, 2) : String(data.result || '');
+  resultDiv.innerHTML = `
+    <div class="space-y-4">
+      <div class="bg-purple-50 border border-purple-200 rounded-lg p-3">
+        <p class="text-xs text-purple-600 font-medium mb-1">📝 指令 / Command:</p>
+        <p class="text-gray-800 text-sm">${escHtml(command)}</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-gray-50 rounded p-2"><b>意图:</b> ${data.action || '-'}</div>
+        <div class="bg-gray-50 rounded p-2"><b>处理文档:</b> ${data.documents_processed || 0} 篇</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <p class="text-xs text-blue-600 font-medium mb-2">💡 结果 / Result:</p>
+        <pre class="text-sm text-gray-800 whitespace-pre-wrap">${escHtml(resultStr)}</pre>
+      </div>
+    </div>`;
+}
+
+// ---- Stats ----
+async function loadStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    document.getElementById('stat-total').textContent = data.total_documents;
+    document.getElementById('stat-done').textContent = data.completed;
+  } catch(e) {}
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Close modal on backdrop click
+document.getElementById('doc-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Initial load
+loadStats();
+</script>
+</body>
+</html>
