@@ -116,7 +116,7 @@ async function handleUpload(files) {
     let msg = `上传成功 ${ok.length} 个文件`;
     if (fail.length) msg += `，${fail.length} 个失败：${fail.map(f => escHtml(f.filename) + '(' + escHtml(f.error) + ')').join('，')}`;
     document.getElementById('upload-status').innerHTML =
-      `<div class="alert alert-${fail.length ? 'info' : 'success'}">${escHtml(msg)}</div>`;
+      `<div class="alert alert-${fail.length ? 'info' : 'success'}">${msg}</div>`;
     fileInput.value = '';
     await loadDocuments();
   } catch (e) {

@@ -12,8 +12,13 @@ _client: Optional[OpenAI] = None
 def _get_client() -> OpenAI:
     global _client
     if _client is None:
+        if not settings.OPENAI_API_KEY:
+            raise ValueError(
+                "OPENAI_API_KEY is not configured. "
+                "Please set it in your .env file or environment variables."
+            )
         _client = OpenAI(
-            api_key=settings.OPENAI_API_KEY or "placeholder",
+            api_key=settings.OPENAI_API_KEY,
             base_url=settings.OPENAI_API_BASE,
         )
     return _client
