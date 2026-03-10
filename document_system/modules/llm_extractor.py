@@ -6,6 +6,9 @@ from config import OPENAI_API_KEY, OPENAI_BASE_URL, MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
+MAX_PROMPT_LENGTH = 6000
+MAX_SUMMARY_LENGTH = 8000
+
 _client: Optional[AsyncOpenAI] = None
 
 
@@ -77,7 +80,7 @@ class LLMExtractor:
                 "只返回JSON，不要有任何额外说明。"
             )
             user_prompt = (
-                f"请从以下文本中提取这些字段：{fields_desc}\n\n文本内容：\n{text[:6000]}"
+                f"请从以下文本中提取这些字段：{fields_desc}\n\n文本内容：\n{text[:MAX_PROMPT_LENGTH]}"
             )
         else:
             system_prompt = (
@@ -86,7 +89,7 @@ class LLMExtractor:
                 "关键词、产品名称等。以JSON格式返回，结构为 {实体类型: [值列表]} 或 {字段名: 值}。"
                 "只返回JSON，不要有任何额外说明。"
             )
-            user_prompt = f"请从以下文本中提取所有重要信息：\n\n{text[:6000]}"
+            user_prompt = f"请从以下文本中提取所有重要信息：\n\n{text[:MAX_PROMPT_LENGTH]}"
 
         try:
             raw = await self._call_llm(system_prompt, user_prompt)
@@ -104,7 +107,7 @@ class LLMExtractor:
             "- 产品服务(products)\n- 其他关键信息(others)\n"
             "以JSON格式返回，每种类型对应一个数组。只返回JSON。"
         )
-        user_prompt = f"文本内容：\n{text[:6000]}"
+        user_prompt = f"文本内容：\n{text[:MAX_PROMPT_LENGTH]}"
 
         try:
             raw = await self._call_llm(system_prompt, user_prompt)
@@ -119,7 +122,7 @@ class LLMExtractor:
             "你是一个文档分析助手。请根据提供的文档内容回答用户的问题。"
             "回答要准确、简洁，如果文档中没有相关信息，请明确说明。"
         )
-        user_prompt = f"文档内容：\n{text[:6000]}\n\n问题：{question}"
+        user_prompt = f"文档内容：\n{text[:MAX_PROMPT_LENGTH]}\n\n问题：{question}"
 
         try:
             return await self._call_llm(system_prompt, user_prompt, max_tokens=1000)
@@ -133,7 +136,7 @@ class LLMExtractor:
             "你是一个文档摘要专家。请对提供的文档内容进行简洁、准确的摘要。"
             "摘要应包含文档的主要主题、关键信息和重要结论，长度控制在200-500字。"
         )
-        user_prompt = f"请对以下文档进行摘要：\n\n{text[:8000]}"
+        user_prompt = f"请对以下文档进行摘要：\n\n{text[:MAX_SUMMARY_LENGTH]}"
 
         try:
             return await self._call_llm(system_prompt, user_prompt, max_tokens=800)

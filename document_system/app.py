@@ -3,6 +3,7 @@ import json
 import logging
 import tempfile
 import shutil
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
@@ -39,7 +40,15 @@ from modules.document_interaction import DocumentInteractor
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Document Understanding System", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    logger.info("Database initialized")
+    yield
+
+
+app = FastAPI(title="Document Understanding System", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -55,12 +64,6 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 extractor = LLMExtractor()
 filler = TableFiller()
 interactor = DocumentInteractor()
-
-
-@app.on_event("startup")
-async def startup():
-    await init_db()
-    logger.info("Database initialized")
 
 
 @app.get("/", response_class=HTMLResponse)

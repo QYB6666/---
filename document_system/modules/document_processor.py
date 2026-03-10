@@ -111,7 +111,7 @@ def _read_text(file_path: str) -> dict:
             content = f.read().decode("utf-8", errors="replace")
 
     lines = content.splitlines()
-    headings = [ln.strip() for ln in lines if ln.startswith("#")]
+    headings = [line.strip() for line in lines if line.startswith("#")]
 
     return {
         "content": content,
